@@ -99,6 +99,24 @@ def draw_hand(frame, hands):
                     2
                 )
 
+def draw_box(frame, hands):
+    h, w = frame.shape[:2]
+    for hand in hands.hand_landmarks:
+        list_x = []
+        list_y = []
+        for diem in hand:
+            x = int(diem.x*w)
+            y = int(diem.y*h)
+            list_x.append(x)
+            list_y.append(y)
+        margin = 20
+        cv2.rectangle(
+            frame,
+            (max(0, min(list_x)-margin), max(0, min(list_y)-margin)),
+            (min(w, max(list_x)+margin), min(h, max(list_y)+margin)),
+            (255, 0, 255),
+            2
+        )
             
 def main ():
     cam = cv2.VideoCapture(0)
@@ -148,7 +166,7 @@ def main ():
 
                 result = hand_detector(frame, detector, timestamp_ms,)
                 draw_hand(frame, result)
-
+                draw_box(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
                 cv2.imshow("Hand Guester Controller", frame)
