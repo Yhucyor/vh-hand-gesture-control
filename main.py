@@ -4,6 +4,7 @@ import time
 # from pathlib import path
 import mediapipe as mp
 import os 
+import math 
 
 def create_detector():
     path = os.path.dirname(os.path.abspath(__file__)) # Thu muc chua file dang chay
@@ -117,7 +118,55 @@ def draw_box(frame, hands):
             (255, 0, 255),
             2
         )
-            
+
+def cal_angle(a, b, c):
+    #Tao vector
+    ba_x, ba_y = a[0]-b[0], a[1]-b[1]
+    bc_x, bc_y = c[0]-b[0], c[1]-b[1]
+
+    len_ba = math.hypot(ba_x, ba_y)
+    len_bc = math.hypot(bc_x, bc_y)
+
+    if len_ba < 1e-6 or len_bc < 1e-6:
+        return None
+    cos_angle = ((ba_x*bc_x) + (ba_y*bc_y))/(len_ba*len_bc)
+
+    # Giữ giá trị trong miền hợp lệ của acos.[-1, 1]
+    cos_angle = max(-1.0, min(1.0, cos_angle))
+
+
+    angle_radian = math.acos(cos_angle)
+    angle_degree = math.degrees(angle_radian)
+
+    return angle_degree
+
+
+def show_index_angle(frame, result):
+    h, w = frame.shape[:2]
+
+    for hand in result.hand_landmarks:
+        # Giữ tọa độ dạng số thực để tính góc.
+        a = (hand[5].x * w, hand[5].y * h)
+        b = (hand[6].x * w, hand[6].y * h)
+        c = (hand[7].x * w, hand[7].y * h)
+
+        angle = cal_angle(a, b, c)
+
+        if angle is None:
+            text = "Index PIP: unknown"
+        else:
+            text = f"Index PIP: {angle:.1f} deg"
+
+        cv2.putText(
+            frame,
+            text,
+            (20, 80),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 255),
+            2,
+        )
+
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -167,6 +216,7 @@ def main ():
                 result = hand_detector(frame, detector, timestamp_ms,)
                 draw_hand(frame, result)
                 draw_box(frame, result)
+                show_index_angle(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
                 cv2.imshow("Hand Guester Controller", frame)
