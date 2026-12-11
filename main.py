@@ -1,4 +1,5 @@
 import cv2
+import time 
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -10,6 +11,7 @@ def main ():
     #Su dung camera
     cam.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cam.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    pTime = 0
 
     try:
         while True:
@@ -18,6 +20,14 @@ def main ():
                 print("Khong the doc khung hinh")
                 break
             frame = cv2.flip(frame, 1)
+
+            #Viet FPS
+            cTime = time.time()
+            fps=1/(cTime-pTime)
+            pTime = cTime
+
+            #Show PFS len tren man hinh
+            cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
             cv2.imshow("Hand Guester Controller", frame)
 
             key = cv2.waitKey(1) & 0xFF
