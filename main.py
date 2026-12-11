@@ -1,5 +1,71 @@
 import cv2
 import time 
+# import hand as htm
+# from pathlib import path
+import mediapipe as mp
+import os 
+
+def create_detector():
+    path = os.path.dirname(os.path.abspath(__file__)) # Thu muc chua file dang chay
+    path_models = os.path.join(path, "models", "hand_landmarker.task")
+
+    if not os.path.isfile(path_models):
+        print("Khong tim thay duong dan file ")
+        return
+    config = mp.tasks.vision.HandLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(
+            model_asset_path=path_models
+        ),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO,
+        num_hands=2
+    )
+
+    detector = (
+        mp.tasks.vision.HandLandmarker.create_from_options(
+            config
+        )
+    )
+    return detector
+
+def hand_detector(frame, detector, timestamp_ms):
+    img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+    #Dong goi anh thanh kieu MediaPipe de su dung
+    img_mediapipe = mp.Image(
+        image_format=mp.ImageFormat.SRGB,
+        data=img_rgb,
+    )
+
+    result = detector.detect_for_video(
+        img_mediapipe,
+        timestamp_ms
+    )
+    return result
+    #result.hand_landmarks --> danh sach cac ban tay tim duoc 
+
+def draw_hand(frame, hands):
+    h, w = frame.shape[:2]
+
+    for hand in hands.hand_landmarks:
+        for stt, diem in enumerate(hand):
+            x = int(diem.x * w)
+            y = int(diem.y * h)
+            cv2.circle(
+                frame, 
+                (x, y),
+                4, 
+                (0, 255, 0),
+                -1, 
+            )
+            cv2.putText(
+                frame, 
+                str(stt),
+                (x+5, y-5),
+                cv2.FONT_HERSHEY_COMPLEX,
+                0.4,
+                (0, 255, 255),
+                1,
+            )
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -13,31 +79,54 @@ def main ():
     cam.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     pTime = 0
 
+    # detector = htm.handDetector(detectionCon=0.55)
+
     try:
-        while True:
-            check, frame = cam.read()
-            if check == False:
-                print("Khong the doc khung hinh")
-                break
-            frame = cv2.flip(frame, 1)
+        with create_detector() as detector:
+            s_time = time.monotonic()
+            p_time = None
+            p_time_stamp_ms = - 1
+            while True:
+                check, frame = cam.read()
+                if check == False:
+                    print("Khong the doc khung hinh")
+                    break
+                frame = cv2.flip(frame, 1)
+                c_time = time.monotonic()
+                fps = 0.0
+                if p_time is not None:
+                    elapsed = c_time - p_time
+                    if elapsed > 0:
+                        fps = 1.0/elapsed
+                p_time = c_time
+                timestamp_ms = int((c_time-s_time)*1000)
+                timestamp_ms = max(timestamp_ms, p_time_stamp_ms+1)
+                p_time_stamp_ms = timestamp_ms
 
-            #Viet FPS
-            cTime = time.time()
-            fps=1/(cTime-pTime)
-            pTime = cTime
+                # frame = detector.findHands(frame)
+                # lmsList = detector.findPosition(frame, draw=False) #Phat hien vi tri
+                # print(lmsList)
 
-            #Show PFS len tren man hinh
-            cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
-            cv2.imshow("Hand Guester Controller", frame)
+                #Viet FPS
+                cTime = time.time()
+                fps=1/(cTime-pTime)
+                pTime = cTime
 
-            key = cv2.waitKey(1) & 0xFF
-            if key in (ord("q"), ord("Q"), 27):
-                break
-            if cv2.getWindowProperty(
-                "Hand Guester Controller",
-                cv2.WND_PROP_VISIBLE
-            ) < 1:
-                break
+                result = hand_detector(frame, detector, timestamp_ms,)
+                draw_hand(frame, result)
+
+                #Show PFS len tren man hinh
+                cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
+                cv2.imshow("Hand Guester Controller", frame)
+
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), ord("Q"), 27):
+                    break
+                if cv2.getWindowProperty(
+                    "Hand Guester Controller",
+                    cv2.WND_PROP_VISIBLE
+                ) < 1:
+                    break
     finally:
         cam.release()
         cv2.destroyAllWindows()
