@@ -45,11 +45,32 @@ def hand_detector(frame, detector, timestamp_ms):
 
 def draw_hand(frame, hands):
     h, w = frame.shape[:2]
+    draw_lines = [
+        # Ngon cai
+        (0, 1, 2, 3, 4),
+        # Ngon tro
+        (0, 5, 6, 7, 8),
+
+        # Ngon giua
+        (5, 9, 10, 11, 12),
+
+        # Ngon ap ut
+        (9, 13, 14, 15, 16),
+
+        # Ngon ut
+        (13, 17, 18, 19, 20),
+
+        #Canh long ban tay
+        (0, 17),
+    ]
 
     for hand in hands.hand_landmarks:
+        diem_pixel = []
         for stt, diem in enumerate(hand):
             x = int(diem.x * w)
             y = int(diem.y * h)
+            diem_pixel.append((x, y))
+            #print(f"{stt} [{x, y}]")
             cv2.circle(
                 frame, 
                 (x, y),
@@ -66,6 +87,19 @@ def draw_hand(frame, hands):
                 (0, 255, 255),
                 1,
             )
+        #print(diem_pixel)
+        for fig in draw_lines:
+            print(fig)
+            for i in range(0, len(fig)-1):
+                cv2.line(
+                    frame,
+                    diem_pixel[fig[i]],
+                    diem_pixel[fig[i+1]],
+                    (0, 0, 255),
+                    2
+                )
+
+            
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -107,10 +141,10 @@ def main ():
                 # lmsList = detector.findPosition(frame, draw=False) #Phat hien vi tri
                 # print(lmsList)
 
-                #Viet FPS
-                cTime = time.time()
-                fps=1/(cTime-pTime)
-                pTime = cTime
+                # #Viet FPS
+                # cTime = time.time()
+                # fps=1/(cTime-pTime)
+                # pTime = cTime
 
                 result = hand_detector(frame, detector, timestamp_ms,)
                 draw_hand(frame, result)
