@@ -349,7 +349,7 @@ def get_thumb_state(hand, w, h):
     if ratio >= 1.35 and ip_angle >= 150:
         return 1
 
-    if ratio <= 1.05:
+    if ratio <= 1.35 or ip_angle <=150:
         return 0
 
     return None
@@ -399,6 +399,96 @@ def show_thumb_state(frame, result):
             (255, 255, 0),
             2,
         ) 
+
+def get_hand_pattern(hand, w, h):
+    thumb = get_thumb_state(hand, w, h)
+
+    index = get_index_state(
+        hand, w, h, (5, 6, 7, 8)
+    )
+
+    middle = get_index_state(
+        hand, w, h, (9, 10, 11, 12)
+    )
+
+    ring = get_index_state(
+        hand, w, h, (13, 14, 15, 16)
+    )
+
+    pinky = get_index_state(
+        hand, w, h, (17, 18, 19, 20)
+    )
+
+    return (thumb, index, middle, ring, pinky)
+
+
+def recognize_gesture(pattern):
+    commands = {
+        (0, 0, 0, 0, 0): ("S", "Dung"),
+        (0, 1, 0, 0, 0): ("L", "Re trai"),
+        (0, 1, 1, 0, 0): ("R", "Re phai"),
+        (0, 1, 1, 1, 0): ("B", "Di lui"),
+        (0, 1, 1, 1, 1): ("F", "Di toi"),
+    }
+
+    if None in pattern:
+        return "S", "Ngon tay chua ro"
+
+    return commands.get(
+        pattern,
+        ("S", "Cu chi ngoai bang"),
+    )
+
+def get_gesture(frame, result):
+    # Không tìm thấy tay.
+    if not result.hand_landmarks:
+        return None, "S", "Khong thay tay"
+
+    h, w = frame.shape[:2]
+
+    # Chương trình hiện cấu hình nhận tối đa một bàn tay.
+    hand = result.hand_landmarks[0]
+
+    pattern = get_hand_pattern(hand, w, h)
+
+    command, description = recognize_gesture(pattern)
+
+    return pattern, command, description
+
+def show_gesture(frame, pattern, command, description):
+    if pattern is None:
+        pattern_text = "-----"
+
+    else:
+        characters = []
+
+        for state in pattern:
+            if state is None:
+                characters.append("?")
+            else:
+                characters.append(str(state))
+
+        pattern_text = "".join(characters)
+
+    cv2.putText(
+        frame,
+        f"Pattern: {pattern_text}",
+        (20, 430),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        (0, 255, 255),
+        2,
+    )
+
+    cv2.putText(
+        frame,
+        f"Raw: {command} - {description}",
+        (20, 460),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.65,
+        (255, 255, 255),
+        2,
+    )
 
 def main ():
     cam = cv2.VideoCapture(0)
@@ -452,6 +542,13 @@ def main ():
                 show_index_angle(frame, result)
                 show_finger_state(frame, result)
                 show_thumb_state(frame, result)
+
+                pattern, command, description = get_gesture(
+                    frame,
+                    result,
+                )
+                show_gesture(frame, pattern, command,description,)
+
                 #show_index_angle(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
