@@ -143,29 +143,81 @@ def cal_angle(a, b, c):
 
 def show_index_angle(frame, result):
     h, w = frame.shape[:2]
+    figers = {
+        "Tro": (5, 6, 7, 8),
+        "Giua": (9, 10, 11, 12),
+        "Ap_ut": (13, 14, 15, 16),
+        "Ut": (17, 18, 19, 20)
+    }
+    cv2.putText(
+        frame, 
+        "Name",
+        (20, 300),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 255, 255),
+        2,
+    )
+    cv2.putText(
+        frame, 
+        "DIP",
+        (20, 330),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 255, 255),
+        2,
+    )
+    cv2.putText(
+        frame, 
+        "PIP",
+        (20, 360),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 255, 255),
+        2,
+    )
 
     for hand in result.hand_landmarks:
-        # Giữ tọa độ dạng số thực để tính góc.
-        a = (hand[5].x * w, hand[5].y * h)
-        b = (hand[6].x * w, hand[6].y * h)
-        c = (hand[7].x * w, hand[7].y * h)
+        for r, (name, indices) in enumerate(figers.items()):
+            mcp_id, pip_id, dip_id, tip_id = indices
 
-        angle = cal_angle(a, b, c)
+            mcp = (hand[mcp_id].x * w, hand[mcp_id].y * h)
+            pip = (hand[pip_id].x * w, hand[pip_id].y * h)
+            dip = (hand[dip_id].x * w, hand[dip_id].y * h)
+            tip = (hand[tip_id].x * w, hand[tip_id].y * h)  
 
-        if angle is None:
-            text = "Index PIP: unknown"
-        else:
-            text = f"Index PIP: {angle:.1f} deg"
-
-        cv2.putText(
-            frame,
-            text,
-            (20, 80),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 255, 255),
-            2,
-        )
+            pip_angle = round(cal_angle(mcp, pip, dip), 2)
+            dip_angle = round(cal_angle(pip, dip, tip), 2)
+            cv2.putText(
+                frame, 
+                f"{name}",
+                (20 + (r + 1) * 70, 300),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 255),
+                2,
+            )
+            if pip_angle is not None:
+                cv2.putText(
+                    frame, 
+                    f"{str(pip_angle)}",
+                    (20 + (r + 1) * 70, 330),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 255),
+                    2,
+                )
+            if dip_angle is not None:
+                cv2.putText(
+                    frame, 
+                    f"{str(dip_angle)}",
+                    (20 + (r + 1) * 70, 360),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (255, 255, 0),
+                    2,
+                ) 
+        
 
 def get_index_state(hand, w, h, indices):
     mcp_id, pip_id, dip_id, tip_id = indices
