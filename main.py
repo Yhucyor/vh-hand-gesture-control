@@ -167,11 +167,13 @@ def show_index_angle(frame, result):
             2,
         )
 
-def get_index_state(hand, w, h):
-    mcp = (hand[5].x * w, hand[5].y * h)
-    pip = (hand[6].x * w, hand[6].y * h)
-    dip = (hand[7].x * w, hand[7].y * h)
-    tip = (hand[8].x * w, hand[8].y * h)
+def get_index_state(hand, w, h, indices):
+    mcp_id, pip_id, dip_id, tip_id = indices
+
+    mcp = (hand[mcp_id].x * w, hand[mcp_id].y * h)
+    pip = (hand[pip_id].x * w, hand[pip_id].y * h)
+    dip = (hand[dip_id].x * w, hand[dip_id].y * h)
+    tip = (hand[tip_id].x * w, hand[tip_id].y * h)  
 
     pip_angle = cal_angle(mcp, pip, dip)
     dip_angle = cal_angle(pip, dip, tip)
@@ -207,41 +209,61 @@ def get_index_state(hand, w, h):
     # Các trường hợp nằm giữa hai nhóm.
     return None
 
-def show_index_states(frame, result):
-    h, w = frame.shape[:2]
-    for hand in result.hand_landmarks:
-        state = get_index_state(hand, w, h)
-        color = None
-        text = None
-        if state == 1:
-            text = "Index: Duoi(1)"
-            color = (0, 255, 0)
-        elif state == 0:
-            text = "Index: Gap(0)"
-            color = (0, 0, 255)
-        else:
-            text = "Index: Chua xac dinh"
-            color = (255, 0, 0)
-        cv2.putText(
-            frame, 
-            text,
-            (20, 140),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            color, 
-            2,
-        )
-
-
-# def show_figer_states(frame, result):
+# def show_index_states(frame, result):
 #     h, w = frame.shape[:2]
-#     figers = {
-#         "Tro": (5, 6, 7, 8),
-#         "Giua": (9, 10, 11, 12),
-#         "Ap_ut": (13, 14, 15, 16),
-#         "Ut": (17, 18, 19, 20)
-#     }
-#     pass
+#     for hand in result.hand_landmarks:
+#         state = get_index_state(hand, w, h, indices)
+#         color = None
+#         text = None
+#         if state == 1:
+#             text = "Index: Duoi(1)"
+#             color = (0, 255, 0)
+#         elif state == 0:
+#             text = "Index: Gap(0)"
+#             color = (0, 0, 255)
+#         else:
+#             text = "Index: Chua xac dinh"
+#             color = (255, 0, 0)
+#         cv2.putText(
+#             frame, 
+#             text,
+#             (20, 140),
+#             cv2.FONT_HERSHEY_SIMPLEX,
+#             0.7,
+#             color, 
+#             2,
+#         )
+
+
+def show_finger_state(frame, result):
+    h, w = frame.shape[:2]
+    figers = {
+        "Tro": (5, 6, 7, 8),
+        "Giua": (9, 10, 11, 12),
+        "Ap_ut": (13, 14, 15, 16),
+        "Ut": (17, 18, 19, 20)
+    }
+    for hand in result.hand_landmarks:
+        for r, (name, indices) in enumerate(figers.items()):
+            state = get_index_state(hand, w, h, indices)
+            if state == 1:
+                status = "Duoi(1)"
+                color = (0, 255, 0)
+            elif state == 0:
+                status = "Gap(0)"
+                color = (0, 0, 255)
+            else:
+                status = "Chua xac dinh"
+                color = (0, 255, 255)
+            cv2.putText(
+                frame, 
+                f"{name}: {status}",
+                (20, 180 + r * 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                color,
+                2,
+            )
 
 def main ():
     cam = cv2.VideoCapture(0)
@@ -293,7 +315,7 @@ def main ():
                 draw_hand(frame, result)
                 draw_box(frame, result)
                 show_index_angle(frame, result)
-                show_index_states(frame, result)
+                show_finger_state(frame, result)
                 #show_index_angle(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
