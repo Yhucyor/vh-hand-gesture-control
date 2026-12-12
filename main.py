@@ -76,7 +76,7 @@ def draw_hand(frame, hands):
                 frame, 
                 (x, y),
                 4, 
-                (0, 255, 0),
+                (0, 0, 255),
                 -1, 
             )
             cv2.putText(
@@ -96,7 +96,7 @@ def draw_hand(frame, hands):
                     frame,
                     diem_pixel[fig[i]],
                     diem_pixel[fig[i+1]],
-                    (0, 0, 255),
+                    (255, 255, 255),
                     2
                 )
 
@@ -167,6 +167,82 @@ def show_index_angle(frame, result):
             2,
         )
 
+def get_index_state(hand, w, h):
+    mcp = (hand[5].x * w, hand[5].y * h)
+    pip = (hand[6].x * w, hand[6].y * h)
+    dip = (hand[7].x * w, hand[7].y * h)
+    tip = (hand[8].x * w, hand[8].y * h)
+
+    pip_angle = cal_angle(mcp, pip, dip)
+    dip_angle = cal_angle(pip, dip, tip)
+
+    if pip_angle is None or dip_angle is None:
+        return None
+
+    # Tổng chiều dài ba đoạn dọc theo ngón.
+    finger_length = (
+        math.dist(mcp, pip)
+        + math.dist(pip, dip)
+        + math.dist(dip, tip)
+    )
+
+    if finger_length < 1e-6:
+        return None
+
+    # Khoảng cách thẳng từ gốc đến đầu ngón.
+    direct_distance = math.dist(mcp, tip)
+
+    ratio = direct_distance / finger_length
+
+    # Điều kiện thử nghiệm cho ngón duỗi.
+    if pip_angle >= 160 and dip_angle >= 150 and ratio >= 0.85:
+        return 1
+
+    # Điều kiện thử nghiệm cho ngón gập.
+    if ratio <= 0.70 and (
+        pip_angle <= 140 or dip_angle <= 140
+    ):
+        return 0
+
+    # Các trường hợp nằm giữa hai nhóm.
+    return None
+
+def show_index_states(frame, result):
+    h, w = frame.shape[:2]
+    for hand in result.hand_landmarks:
+        state = get_index_state(hand, w, h)
+        color = None
+        text = None
+        if state == 1:
+            text = "Index: Duoi(1)"
+            color = (0, 255, 0)
+        elif state == 0:
+            text = "Index: Gap(0)"
+            color = (0, 0, 255)
+        else:
+            text = "Index: Chua xac dinh"
+            color = (255, 0, 0)
+        cv2.putText(
+            frame, 
+            text,
+            (20, 140),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            color, 
+            2,
+        )
+
+
+# def show_figer_states(frame, result):
+#     h, w = frame.shape[:2]
+#     figers = {
+#         "Tro": (5, 6, 7, 8),
+#         "Giua": (9, 10, 11, 12),
+#         "Ap_ut": (13, 14, 15, 16),
+#         "Ut": (17, 18, 19, 20)
+#     }
+#     pass
+
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -217,6 +293,8 @@ def main ():
                 draw_hand(frame, result)
                 draw_box(frame, result)
                 show_index_angle(frame, result)
+                show_index_states(frame, result)
+                #show_index_angle(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
                 cv2.imshow("Hand Guester Controller", frame)

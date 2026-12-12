@@ -1,7 +1,9 @@
 # VH-Smart Car — Quy ước cử chỉ điều khiển xe
 
 Webcam nhận diện tư thế của một bàn tay. Chương trình Python ánh xạ tư thế thành ký tự gửi qua Bluetooth đến Arduino. Arduino điều khiển bốn động cơ theo hai nhóm, mỗi nhóm gồm hai động cơ cùng bên.
+## Sơ đồ điểm mốc bàn tay
 
+![Sơ đồ 21 điểm mốc bàn tay dùng để nhận diện cử chỉ](img/hand-landmarks.png)
 ## Bảng cử chỉ và lệnh điều khiển
 
 Mẫu ngón được ghi theo thứ tự **[cái, trỏ, giữa, áp út, út]**. Giá trị `1` là duỗi và `0` là gập.

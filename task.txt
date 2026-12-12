@@ -1,0 +1,11 @@
+| Giai đoạn | Nội dung | Kết quả nhìn thấy |
+|---:|---|---|
+| **1** | Đọc webcam và hiển thị ảnh | Cửa sổ camera hoạt động |
+| **2** | Tích hợp MediaPipe | Hiện 21 điểm mốc và skeleton bàn tay |
+| **3** | Tạo khung bao và tính đặc trưng | Thấy vùng bàn tay, góc khớp từng ngón |
+| **4** | Xác định ngón duỗi và gập | Hiện mẫu như `01110` |
+| **5** | Nhận diện năm cử chỉ | Hiện `S`, `L`, `R`, `B`, `F` |
+| **6** | Lọc theo thời gian | Lệnh ổn định khi chuyển thế tay |
+| **7** | Mô phỏng bốn bánh và hoàn thiện giao diện | Quan sát xe sẽ phản ứng thế nào |
+| **8** | Kiểm thử và hiệu chỉnh | Ghi nhận độ chính xác, FPS và độ trễ |
+| **9** | Kết nối Bluetooth, Arduino | Điều khiển xe thực tế |
