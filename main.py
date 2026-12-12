@@ -152,15 +152,6 @@ def show_index_angle(frame, result):
     cv2.putText(
         frame, 
         "Name",
-        (20, 300),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
-        (0, 255, 255),
-        2,
-    )
-    cv2.putText(
-        frame, 
-        "DIP",
         (20, 330),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.6,
@@ -169,8 +160,17 @@ def show_index_angle(frame, result):
     )
     cv2.putText(
         frame, 
-        "PIP",
+        "DIP",
         (20, 360),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 255, 255),
+        2,
+    )
+    cv2.putText(
+        frame, 
+        "PIP",
+        (20, 390),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.6,
         (0, 255, 255),
@@ -191,7 +191,7 @@ def show_index_angle(frame, result):
             cv2.putText(
                 frame, 
                 f"{name}",
-                (20 + (r + 1) * 70, 300),
+                (20 + (r + 1) * 70, 330),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.6,
                 (0, 255, 255),
@@ -201,7 +201,7 @@ def show_index_angle(frame, result):
                 cv2.putText(
                     frame, 
                     f"{str(pip_angle)}",
-                    (20 + (r + 1) * 70, 330),
+                    (20 + (r + 1) * 70, 360),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
                     (0, 255, 255),
@@ -211,7 +211,7 @@ def show_index_angle(frame, result):
                 cv2.putText(
                     frame, 
                     f"{str(dip_angle)}",
-                    (20 + (r + 1) * 70, 360),
+                    (20 + (r + 1) * 70, 390),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
                     (255, 255, 0),
@@ -317,6 +317,89 @@ def show_finger_state(frame, result):
                 2,
             )
 
+angle_cai = None
+def get_thumb_state(hand, w, h):
+    global angle_cai
+    angle_cai = None
+
+    mcp = (hand[2].x * w, hand[2].y * h)
+    ip = (hand[3].x * w, hand[3].y * h)
+    tip = (hand[4].x * w, hand[4].y * h)
+
+    index_mcp = (hand[5].x * w, hand[5].y * h)
+    pinky_mcp = (hand[17].x * w, hand[17].y * h)
+
+    # Kích thước tham chiếu của lòng bàn tay.
+    palm_width = math.dist(index_mcp, pinky_mcp)
+
+    if palm_width < 1e-6:
+        return None
+
+    # Độ mở ngón cái so với kích thước lòng bàn tay.
+    thumb_distance = math.dist(tip, pinky_mcp)
+    ratio = thumb_distance / palm_width
+
+    # Góc tại khớp IP của ngón cái.
+    ip_angle = cal_angle(mcp, ip, tip)
+    angle_cai = ip_angle
+    if ip_angle is None:
+        return None
+    
+    # Các ngưỡng ban đầu để thử nghiệm.
+    if ratio >= 1.35 and ip_angle >= 150:
+        return 1
+
+    if ratio <= 1.05:
+        return 0
+
+    return None
+
+def show_thumb_state(frame, result):
+    h, w = frame.shape[:2]
+
+    for hand in result.hand_landmarks:
+        state = get_thumb_state(hand, w, h)
+
+        if state == 1:
+            text = "Cai: DUOI (1)"
+            color = (0, 255, 0)
+
+        elif state == 0:
+            text = "Cai: GAP (0)"
+            color = (0, 0, 255)
+
+        else:
+            text = "Cai: CHUA RO"
+            color = (0, 255, 255)
+
+        cv2.putText(
+            frame,
+            text,
+            (20, 300),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            2,
+        )
+        cv2.putText(
+            frame, 
+            "Cai",
+            (20 + (4 + 1) * 70, 330),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 0),
+            2,
+        ) 
+        cv2.putText(
+            frame, 
+            f"{str(round(angle_cai, 2))}",
+            (20 + (4 + 1) * 70, 360),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 0),
+            2,
+        ) 
+
 def main ():
     cam = cv2.VideoCapture(0)
     if cam.isOpened() == False:
@@ -368,6 +451,7 @@ def main ():
                 draw_box(frame, result)
                 show_index_angle(frame, result)
                 show_finger_state(frame, result)
+                show_thumb_state(frame, result)
                 #show_index_angle(frame, result)
                 #Show PFS len tren man hinh
                 cv2.putText(frame, f"FPS:{int(fps)}", (150, 70), cv2.FONT_HERSHEY_COMPLEX, 1, (255, 0, 0), 1)
