@@ -1,190 +1,264 @@
-# VH-Smart Car — Điều khiển xe bằng cử chỉ tay với Python
+# VH-Smart Car · Điều khiển bằng cử chỉ tay và bám đích ArUco
 
-Phần mềm Python sử dụng webcam để nhận diện cử chỉ bàn tay và tạo lệnh điều khiển VH-Smart Car. Dự án sử dụng OpenCV để thu nhận, xử lý và hiển thị ảnh, kết hợp MediaPipe Hand Landmarker để lấy 21 điểm mốc bàn tay.
+VH-Smart Car dùng webcam để tạo lệnh điều khiển xe bốn bánh. Chương trình có hai chế độ trong cùng một cửa sổ. Người dùng có thể giơ tay để chọn hướng hoặc đưa mã ArUco vào khung hình để thử thuật toán tự căn hướng và dừng trước đích.
 
-## Trạng thái và phạm vi
+| Chế độ | Đầu vào | Cách tạo lệnh |
+|---|---|---|
+| **MANUAL** | Một bàn tay | MediaPipe xác định 21 điểm mốc. Chương trình phân loại tư thế từng ngón và tra bảng cử chỉ. |
+| **AUTO** | Một mã ArUco ID `7` và thông số camera | OpenCV xác định tâm mã, tính độ lệch ngang và ước lượng độ sâu để chọn hướng hoặc dừng. |
 
-Dự án đang ở giai đoạn thiết kế phần mềm. Các chức năng và tham số bên dưới là kế hoạch triển khai, cần được kiểm thử trên webcam thực tế.
+> **Phạm vi hiện tại** — [Chương trình chính](software/main.py) hiển thị lệnh và lý do trên PC. Chương trình chưa gửi lệnh qua HC-05, chưa điều khiển động cơ và chưa phát hiện vật cản. Trạng thái `ARRIVED` chỉ xác nhận điều kiện bằng hình ảnh.
 
-Giai đoạn đầu tập trung vào nhận diện và mô phỏng lệnh trên máy tính. Người dùng có thể kiểm tra các thao tác tiến, lùi, rẽ trái, rẽ phải và dừng thông qua giao diện. Kết nối Bluetooth và điều khiển Arduino được triển khai sau khi phần nhận diện hoạt động ổn định.
+[Cài đặt](#cài-đặt) · [Phím điều khiển](#2-phím-điều-khiển) · [Hiệu chỉnh camera](#hiệu-chỉnh-camera) · [Chạy hai chế độ](#chạy-hai-chế-độ) · [Xử lý lỗi](#xử-lý-lỗi-thường-gặp)
 
-Phạm vi đầu vào gồm một người dùng, một bàn tay điều khiển, ánh sáng trong nhà và các ngón tay nằm trong khung hình. Cử chỉ được xác định bằng tư thế ngón tay, nên người dùng có thể giữ tay tại một vị trí để duy trì lệnh.
+## 1. Chạy thử trên máy tính
 
-## Chức năng dự kiến
+Mở PowerShell tại thư mục gốc của dự án, nơi có `software/`, `hardware/` và `docs/`. Để thử MANUAL, bạn cần Python, webcam và mô hình nhận diện tay. Có thể chạy toàn bộ bản demo mà không cần kết nối xe.
 
-- Thu nhận hình ảnh liên tục từ webcam.
-- Phát hiện bàn tay và lấy 21 điểm mốc.
-- Hiển thị khung bao bàn tay và skeleton nối các khớp.
-- Xác định trạng thái duỗi, gập hoặc chưa rõ của từng ngón.
-- Nhận diện năm cử chỉ và tạo lệnh `S`, `L`, `R`, `B`, `F`.
-- Lọc kết quả theo thời gian để giảm lệnh sai khi chuyển thế tay.
-- Hiển thị lệnh thô, lệnh đã xác nhận, FPS và trạng thái mô phỏng bốn bánh.
-- Chuyển đầu ra về `S` khi mất tay, đọc webcam thất bại hoặc cử chỉ chưa xác định.
+### Cài đặt
 
-## Bảng quy ước cử chỉ
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r .\software\requirements.txt
+```
 
-Mẫu ngón được ghi theo thứ tự **[cái, trỏ, giữa, áp út, út]**. Giá trị `1` biểu thị duỗi và `0` biểu thị gập.
+Bản demo cần NumPy, MediaPipe và bản OpenCV hỗ trợ mở cửa sổ cũng như nhận diện ArUco. Kiểm tra các thư viện trong môi trường đang dùng bằng lệnh sau.
 
-| Số ngón duỗi | Cử chỉ | Mẫu ngón | Lệnh | Hành vi |
-|---:|---|:---:|:---:|---|
-| 0 | Nắm bàn tay | `00000` | `S` | Dừng hoặc giữ xe đứng yên |
-| 1 | Duỗi ngón trỏ | `01000` | `L` | Rẽ trái |
-| 2 | Duỗi ngón trỏ và giữa | `01100` | `R` | Rẽ phải |
-| 3 | Duỗi ngón trỏ, giữa và áp út. Gập ngón cái và út. | `01110` | `B` | Đi lùi |
-| 4 | Duỗi ngón trỏ, giữa, áp út và út. Gập ngón cái. | `01111` | `F` | Đi tới |
-| — | Xòe đủ 5 ngón, mất tay hoặc mẫu ngoài bảng | — | `S` | Dừng |
+```powershell
+python -c "import cv2, mediapipe, numpy; print(cv2.__version__, cv2.aruco.ArucoDetector)"
+```
 
-Chương trình đối chiếu đúng tổ hợp ngón của từng mẫu. Hai lệnh `B` và `F` chỉ khác nhau ở ngón út. Nếu trạng thái ngón út chưa rõ, đầu ra được đưa về `S`.
+Nếu chưa có `software/models/hand_landmarker.task`, tải mô hình bằng PowerShell. Đoạn lệnh này giữ nguyên file đã có.
 
-## Sơ đồ điểm mốc bàn tay
+```powershell
+$model = ".\software\models\hand_landmarker.task"
+if (-not (Test-Path -LiteralPath $model)) {
+    New-Item -ItemType Directory -Force .\software\models | Out-Null
+    $url = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+    Invoke-WebRequest -Uri $url -OutFile $model
+}
+```
 
-![Sơ đồ 21 điểm mốc bàn tay](docs/img/hand-landmarks.png)
+### Thử MANUAL trước
 
-Đặt ảnh `hand-landmarks.png` trong thư mục `assets`, cùng cấp với file README này, để GitHub hiển thị ảnh theo đường dẫn trên.
+```powershell
+python software/main.py --test
+python software/main.py
+```
 
-| Bộ phận | Chỉ số điểm mốc |
-|---|---|
-| Cổ tay | `0` |
-| Ngón cái | `1 → 2 → 3 → 4` |
-| Ngón trỏ | `5 → 6 → 7 → 8` |
-| Ngón giữa | `9 → 10 → 11 → 12` |
-| Ngón áp út | `13 → 14 → 15 → 16` |
-| Ngón út | `17 → 18 → 19 → 20` |
+Lệnh đầu kiểm tra logic chọn lệnh và chuyển chế độ, không mở webcam. Bản hiện tại trả về `OK - 60/60 (Task 7 - MANUAL / AUTO)` khi tất cả kiểm tra đều đạt.
 
-Đầu ngón lần lượt là các điểm `4`, `8`, `12`, `16`, `20`. Các điểm này cùng vị trí khớp được dùng để tính đặc trưng nhận diện.
+Lệnh sau mở cửa sổ ở **MANUAL** và giữ `S`. Bấm vào cửa sổ camera, nhấn **N**, giơ ngón trỏ rồi nắm tay. Lệnh sẽ chuyển từ `L` sang `S`. Nếu chạy không có `--params`, bạn vẫn có thể thử MANUAL. Xem [phần thiết lập AUTO](#4-thiết-lập-auto) để chạy cả hai chế độ.
 
-## Lưu đồ thuật toán
+## 2. Phím điều khiển
+
+| Phím | Chức năng |
+|:---:|---|
+| `M` | Chọn MANUAL, xóa lệnh cũ và giữ dừng |
+| `A` | Chọn AUTO, xóa lệnh cũ và giữ dừng |
+| `N` | Bắt đầu lượt mới trong chế độ đang chọn |
+| `Space` | Dừng và giữ `S` cho đến khi nhấn `N` |
+| `I` | Bật hoặc tắt chỉ số điểm mốc, góc khớp và trạng thái ngón trong MANUAL |
+| `Q` hoặc `Esc` | Thoát và giải phóng camera |
+
+Mỗi khung hình chỉ có một chế độ quyết định lệnh. Ví dụ, khi đang đi tới bằng cử chỉ, nhấn **A** sẽ đưa lệnh về `S`. Nhấn **N** để bắt đầu bám mã.
 
 ```mermaid
 flowchart TD
-    A(["Bắt đầu"]) --> B["Khởi tạo webcam và MediaPipe"]
-    B --> C["Đọc khung hình mới"]
-    C --> D{"Đọc ảnh thành công?"}
-    D -- Không --> S["Đầu ra S và xóa lịch sử cử chỉ"]
-    D -- Có --> E["Tiền xử lý và chuyển BGR sang RGB"]
-    E --> F["Phát hiện và theo dõi bàn tay"]
-    F --> G{"Bàn tay đủ rõ để xử lý?"}
-    G -- Không --> S
-    G -- Có --> H["Lấy 21 điểm mốc"]
-    H --> I["Tính đặc trưng từng ngón"]
-    I --> J["Tra mẫu ngón để tạo lệnh thô"]
-    J --> K{"Lệnh dừng hoặc mẫu chưa rõ?"}
-    K -- Có --> S
-    K -- Không --> L{"Cử chỉ ổn định đủ thời gian?"}
-    L -- Không --> M["Đầu ra S và tiếp tục xác nhận"]
-    L -- Có --> N["Chấp nhận lệnh F, B, L hoặc R"]
-    S --> O["Cập nhật mô phỏng và giao diện"]
-    M --> O
-    N --> O
-    O --> P{"Kết thúc chương trình?"}
-    P -- Không --> C
-    P -- Có --> Q["Đặt đầu ra S và đóng webcam"]
-    Q --> R(["Kết thúc"])
+    Start["Mở webcam ở MANUAL"] --> Wait["Giữ S · Chọn M hoặc A"]
+    Wait -->|N| Mode{"Chế độ đã chọn"}
+    Mode -->|MANUAL| Hand["Đọc tư thế một bàn tay"]
+    Mode -->|AUTO| Tag["Đọc ID 7 và độ sâu Z"]
+    Hand --> Cmd["Hiển thị lệnh và lý do"]
+    Tag --> Cmd
+    Cmd -->|Khung hình mới| Mode
+    Cmd -->|M, A hoặc Space| Wait
 ```
 
-Khi giao diện được cập nhật, chương trình vẽ khung bao và skeleton nếu có kết quả bàn tay hợp lệ. Các nét vẽ được đặt trên bản sao dùng để hiển thị, sau bước nhận diện.
+## 3. MANUAL · Nhận diện cử chỉ
 
-## Phương pháp xử lý
+Ảnh được lật ngang như gương. Mỗi mẫu gồm năm vị trí theo thứ tự **cái, trỏ, giữa, áp út, út**. Giá trị `1` là duỗi, `0` là gập và `?` là chưa xác định.
 
-### 1. Thu nhận và tiền xử lý ảnh
+| Cử chỉ | Mẫu ngón | Lệnh | Hành động |
+|---|:---:|:---:|---|
+| Nắm tay | `00000` | `S` | Dừng |
+| Duỗi ngón trỏ | `01000` | `L` | Rẽ trái |
+| Duỗi ngón trỏ và giữa | `01100` | `R` | Rẽ phải |
+| Duỗi ngón trỏ, giữa và áp út | `01110` | `B` | Lùi |
+| Duỗi bốn ngón, gập ngón cái | `01111` | `F` | Tiến |
 
-Bắt đầu với độ phân giải `640 × 480`. Chuyển BGR sang RGB trước khi đưa ảnh vào MediaPipe. Giao diện hiển thị có thể lật ngang để người dùng quan sát như gương, đồng thời cần giữ nhất quán tọa độ dùng để vẽ.
+Lệnh di chuyển chỉ có hiệu lực sau **3 khung hình liên tiếp** cùng cử chỉ. Khi đổi cử chỉ, chương trình trả về `S` trong lúc chờ xác nhận. Nắm tay, mất tay, phát hiện nhiều tay, xòe cả năm ngón hoặc có ngón chưa rõ đều cho `S` ngay.
 
-Thử nghiệm với ảnh màu gốc trước. Gaussian nhẹ hoặc CLAHE là tùy chọn khi kiểm thử cho thấy nhiễu hoặc ánh sáng gây ảnh hưởng. Mỗi tùy chọn cần được so sánh về số lần nhận sai và thời gian xử lý.
+<details>
+<summary>Cách phân loại từng ngón và phân biệt tiến với lùi</summary>
 
-### 2. Phát hiện bàn tay và lấy điểm mốc
+![Sơ đồ 21 điểm mốc bàn tay](docs/img/hand-landmarks.png)
 
-Sử dụng MediaPipe Hand Landmarker ở chế độ `VIDEO`, đưa vào từng khung hình với timestamp tăng dần. Phạm vi ban đầu là một bàn tay điều khiển. Khi có nhiều tay trong ảnh, kết quả cần được xem là đầu vào không hợp lệ nếu phần mềm chưa có cơ chế chọn tay.
+Với bốn ngón từ trỏ đến út, chương trình đo góc tại hai khớp PIP và DIP. Tỉ lệ duỗi bằng khoảng cách thẳng từ gốc đến đầu ngón chia cho tổng chiều dài ba đốt ngón.
 
-Trước khi phân loại, kiểm tra tay có bị cắt bởi mép ảnh, kích thước tay có quá nhỏ và hình học điểm mốc có phù hợp hay không. Các kiểm tra này giúp loại đầu vào khó nhận diện. Hiện tượng che khuất vẫn cần được đánh giá thực nghiệm vì mô hình có thể dự đoán điểm mốc của vùng bị che.
+| Trạng thái | Điều kiện trong mã nguồn |
+|---|---|
+| Duỗi | PIP ≥ 160°, DIP ≥ 150° và tỉ lệ ≥ 0,85 |
+| Gập | Tỉ lệ ≤ 0,70 và ít nhất một trong hai góc ≤ 140° |
+| Chưa rõ | Các trường hợp còn lại hoặc không tính được góc |
 
-### 3. Khung bao và skeleton
+Ngón cái dùng góc IP và tỉ lệ giữa khoảng cách từ đầu ngón cái đến gốc ngón út với chiều rộng lòng bàn tay. Ngón cái được xem là duỗi khi góc IP ≥ 150° và tỉ lệ ≥ 1,35.
 
-Khung bao được tính từ tọa độ nhỏ nhất và lớn nhất của 21 điểm, thêm lề và giới hạn trong kích thước ảnh. Skeleton nối các điểm dọc từng ngón và các điểm gốc ở lòng bàn tay.
+Hai mẫu `01110` và `01111` chỉ khác ở ngón út. Nếu chương trình nhầm giữa lùi và tiến, nhấn **I** để kiểm tra các điểm 17–20 và góc khớp của ngón út.
 
-Hai thành phần này giúp người dùng quan sát vùng đang được theo dõi và xác định ngón nào bị nhận sai.
+</details>
 
-### 4. Trích xuất trạng thái ngón
+## 4. Thiết lập AUTO
 
-Với ngón trỏ, giữa, áp út và út, kết hợp góc khớp PIP, DIP và khoảng cách từ đầu ngón đến gốc ngón. Ví dụ, ngón trỏ có các điểm `5, 6, 7, 8`, với PIP là điểm `6` và DIP là điểm `7`.
+AUTO sử dụng ảnh đúng chiều từ camera, mã **ID 7** thuộc bộ `DICT_4X4_50` và file hiệu chỉnh `.npz`. Nếu đã có file phù hợp với camera đang dùng, chuyển đến [bước chạy hai chế độ](#chạy-hai-chế-độ).
 
-Góc tại điểm B được tính từ hai vectơ BA và BC. Ngón duỗi thường có góc gần `180°`. Khi tính góc và khoảng cách trên ảnh, chuyển tọa độ chuẩn hóa sang tọa độ pixel để hai trục dùng cùng đơn vị. Khoảng cách được chuẩn hóa theo kích thước bàn tay để giảm ảnh hưởng của khoảng cách tới webcam.
+### Chuẩn bị bảng và mã đích
 
-Ngón cái được xử lý riêng bằng góc khớp và độ mở so với lòng bàn tay. Kết quả mỗi ngón có ba trạng thái duỗi, gập và chưa rõ. Nếu có ngón chưa rõ, chưa chấp nhận lệnh chạy.
-
-### 5. Lọc cử chỉ theo thời gian
-
-Mỗi khung hình tạo ra một lệnh thô. Một lệnh chạy chỉ được xác nhận khi cùng một mẫu được giữ liên tục đủ thời gian. Bộ đếm thời gian được bắt đầu lại khi mẫu thay đổi.
-
-Khi đang chờ xác nhận, đầu ra mô phỏng là `S`. Trạng thái chờ vẫn giữ mẫu ứng viên và thời điểm bắt đầu để tiếp tục xác nhận ở khung hình kế tiếp. Khi nắm tay, mất tay hoặc mẫu không hợp lệ, đầu ra chuyển ngay về `S` và lịch sử ứng viên được xóa.
-
-Nếu thời gian giữa hai khung hình quá dài, xóa lịch sử ứng viên và bắt đầu xác nhận lại. Điều này tránh chấp nhận một lệnh chỉ dựa vào các khung hình nằm cách xa nhau.
-
-## Tham số khởi tạo đề xuất
-
-| Tham số | Giá trị ban đầu | Mục đích |
+| Vật mẫu | Thông số | Giá trị minh họa |
 |---|---|---|
-| Độ phân giải | `640 × 480` | Cân bằng chi tiết và tốc độ |
-| Thời gian xác nhận cử chỉ | `250 ms` | Giảm lệnh sai khi chuyển tư thế |
-| Khoảng cách tối đa giữa hai khung hợp lệ | `150 ms` | Phát hiện chuỗi nhận diện bị gián đoạn |
-| Góc tham khảo cho trạng thái duỗi | Trên `160°` | Kết hợp với khoảng cách và khớp còn lại |
-| Góc tham khảo cho trạng thái gập | Dưới `135°` | Kết hợp với khoảng cách và khớp còn lại |
-| Trạng thái trung gian | Chưa rõ | Đưa đầu ra về `S` |
+| Bảng ô vuông 10 × 7 ô, có 9 × 6 góc trong | `--square-mm` là cạnh **một ô** | 7 mm |
+| Mã ArUco ID 7 | `--marker-mm` là cạnh **toàn bộ mã**, đo từ mép ngoài viền đen, bỏ lề trắng | 45 mm |
+| Ngưỡng dừng mô phỏng | `--stop-cm` là độ sâu Z từ camera đến tâm mã | 30 cm |
 
-Các ngưỡng cần được hiệu chỉnh qua thực nghiệm. Độ chính xác và FPS sẽ được ghi nhận sau khi có chương trình chạy trên webcam.
+Đo lại hai kích thước sau khi in hoặc mở ảnh trên điện thoại. Giữ nguyên mức thu phóng trong lúc thử.
 
-## Mô phỏng chuyển động trên máy tính
+<details>
+<summary>Tạo hai ảnh mẫu bằng OpenCV nếu chưa có sẵn</summary>
 
-| Lệnh | Hai bánh bên trái | Hai bánh bên phải | Kết quả mô phỏng |
-|:---:|---|---|---|
-| `F` | Quay tiến | Quay tiến | Đi tới |
-| `B` | Quay lùi | Quay lùi | Đi lùi |
-| `L` | Ngắt lực kéo | Quay tiến | Đầu xe rẽ trái |
-| `R` | Quay tiến | Ngắt lực kéo | Đầu xe rẽ phải |
-| `S` | Ngắt lực kéo | Ngắt lực kéo | Dừng |
+Chạy toàn bộ khối sau trong PowerShell. Hai ảnh PNG được lưu trong `software/calibration/images/patterns/`.
 
-Giao diện dự kiến gồm ảnh webcam có khung bao và skeleton, mẫu ngón hiện tại, lệnh thô, lệnh đã xác nhận, thời gian xác nhận và trạng thái bốn bánh. Khi kết nối xe thật, quán tính và độ bám mặt đường sẽ ảnh hưởng đến chuyển động thực tế.
+```powershell
+@'
+from pathlib import Path
+import cv2
+import numpy as np
 
-## Công nghệ dự kiến
+out = Path("software/calibration/images/patterns")
+out.mkdir(parents=True, exist_ok=True)
+dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+marker = cv2.aruco.generateImageMarker(dictionary, 7, 600)
+board = (np.indices((7, 10)).sum(axis=0) % 2 * 255).astype("uint8")
+board = np.repeat(np.repeat(board, 100, axis=0), 100, axis=1)
+for name, image in [("aruco_id_7.png", marker), ("chessboard_9x6.png", board)]:
+    path = out / name
+    if not path.exists():
+        ok, data = cv2.imencode(".png", np.pad(image, 100, constant_values=255))
+        if not ok:
+            raise RuntimeError(name)
+        path.write_bytes(data.tobytes())
+    print(path)
+'@ | python '-'
+```
 
-| Công nghệ | Vai trò |
+</details>
+
+### Hiệu chỉnh camera
+
+Ví dụ sau dùng webcam số 0 và bảng có cạnh mỗi ô đo được 7 mm.
+
+```powershell
+python software/calibration/calibrate_camera.py --camera 0 --square-mm 7
+```
+
+1. Đưa toàn bộ bảng vào ảnh. Khi thấy `OK 54/54`, nhấn **Space** để lưu một ảnh.
+2. Thay đổi độ nghiêng, khoảng cách và vị trí của bảng. Chụp cả vùng giữa, hai bên và gần các góc ảnh. Nên chụp khoảng 20 ảnh rõ nét.
+3. Nhấn **C** để tính thông số sau khi có ít nhất 10 ảnh hợp lệ. Chương trình lưu `camera_params.npz` trong thư mục của lần chụp và in đường dẫn ra terminal.
+
+Có thể kiểm tra lại bộ ảnh hoặc so sánh các mô hình hiệu chỉnh bằng hai lệnh sau.
+
+```powershell
+python software/calibration/check_calibration.py
+python software/calibration/refine_calibration.py
+```
+
+Lệnh đầu báo sai số chiếu lại theo từng ảnh. Lệnh thứ hai cần ít nhất 11 ảnh hợp lệ và có thể tạo bản thử `camera_params_trial_*.npz` riêng. Sai số chiếu lại được tính bằng pixel. Để đánh giá sai số theo centimet, hãy so sánh Z với thước ở nhiều khoảng cách, tại tâm và hai bên ảnh.
+
+### Chạy hai chế độ
+
+Dùng cùng camera, độ phân giải và mức thu phóng như lúc hiệu chỉnh. Đóng các chương trình khác đang sử dụng webcam. Trong PowerShell, liệt kê các file hiện có rồi nhập đường dẫn của bản đã kiểm tra.
+
+```powershell
+Get-ChildItem .\software\calibration\images -Recurse -Filter "camera_params*.npz" |
+    Select-Object -ExpandProperty FullName
+
+$params = (Read-Host "Duong dan file .npz").Trim('"')
+if (Test-Path -LiteralPath $params -PathType Leaf) {
+    python software/main.py --camera 0 --params "$params" --marker-mm 45 --stop-cm 30
+} else {
+    Write-Warning "Khong tim thay file .npz"
+}
+```
+
+Nhấn **A**, sau đó nhấn **N**. Di chuyển mã sang trái, sang phải rồi đưa về giữa. Khi mã đã ở giữa, đưa mã lại gần để thử dừng. Nhấn **M** rồi **N** để quay lại điều khiển bằng tay.
+
+### Cách AUTO chọn lệnh
+
+Chương trình tính độ lệch ngang bằng hoành độ trung bình của bốn góc mã trừ nửa chiều rộng ảnh. Vùng giữa mở rộng **5% chiều rộng ảnh về mỗi phía** tính từ tâm. Với ảnh rộng 640 px, vùng này trải từ x = 288 đến x = 352. Hàm `solvePnP` ước lượng độ sâu Z dọc theo trục nhìn của camera.
+
+| Tình huống với ngưỡng dừng 30 cm | Kết quả |
 |---|---|
-| Python | Xử lý luồng chương trình và luật nhận diện |
-| OpenCV | Thu webcam, tiền xử lý và hiển thị |
-| MediaPipe Hand Landmarker | Phát hiện và theo dõi 21 điểm mốc |
-| NumPy | Tính góc, vectơ và khoảng cách |
+| Mất ID 7, thấy nhiều bản sao ID 7 hoặc Z không hợp lệ | `S`, xóa bộ đếm xác nhận |
+| Mã còn xa, chưa đủ 3 khung hình hợp lệ liên tiếp | `S` · `CONFIRM_ID` |
+| Đã xác nhận, mã còn xa và lệch trái hoặc phải | `L` hoặc `R` |
+| Đã xác nhận, mã còn xa và nằm trong vùng giữa | `F` |
+| Z ≤ 30 cm nhưng mã lệch tâm | `S` · `NEAR_OFF_CENTER` |
+| Z ≤ 30 cm và mã ở giữa | Dừng ngay. Sau 3 khung hình liên tiếp đạt cả hai điều kiện, báo `ARRIVED` |
+| Đã báo `ARRIVED` | Giữ `S` kể cả khi mã lùi ra xa. Nhấn `N` để bắt đầu lượt mới |
 
-Mô hình Hand Landmarker cần được chuẩn bị khi triển khai. Hướng dẫn cài đặt và chạy sẽ được bổ sung cùng mã nguồn có thể kiểm thử.
+Nếu đã vào vùng dừng nhưng chưa báo `ARRIVED`, chương trình giữ `S` khi Z dao động trở lại trong khoảng `30 < Z ≤ 33 cm`. Muốn di chuyển tiếp, Z phải vượt 33 cm trong 3 khung hình liên tiếp. Khoảng đệm 3 cm giúp tránh chuyển qua lại giữa tiến và dừng.
 
-## Kế hoạch triển khai
+**Z được đo từ camera.** Khoảng cách từ đầu xe tới đích còn phụ thuộc vị trí lắp camera. Một vật nằm giữa camera và mã vẫn có thể chắn đường dù mã còn nhìn thấy.
 
-- [ ] Đọc webcam và hiển thị ảnh.
-- [ ] Tích hợp MediaPipe, vẽ điểm mốc, khung bao và skeleton.
-- [ ] Tính trạng thái từng ngón và nhận diện năm mẫu cử chỉ.
-- [ ] Thêm lọc theo thời gian và đầu ra dừng khi mất tay.
-- [ ] Hiển thị mô phỏng bốn bánh và lệnh đã xác nhận.
-- [ ] Kiểm thử, ghi nhận sai số và hiệu chỉnh ngưỡng.
-- [ ] Tích hợp Bluetooth và Arduino sau khi phần mềm ổn định.
+## 5. Mã nguồn và kiểm thử
 
-[Kế hoạch bổ sung camera trên xe và tính năng né vật cản](docs/KE_HOACH_NE_VAT_CAN.md)
-
-## Kịch bản kiểm thử phần mềm
-
-| Kịch bản | Kết quả cần kiểm tra |
+| Thành phần | Vai trò |
 |---|---|
-| Giữ từng cử chỉ hợp lệ | Lệnh đúng được xác nhận sau thời gian quy định |
-| Đổi nhanh giữa các cử chỉ | Đầu ra về `S` trong thời gian chờ xác nhận |
-| Đổi giữa 3 và 4 ngón | Phân biệt đúng trạng thái ngón út |
-| Nắm bàn tay | Đầu ra chuyển về `S` ngay khi nhận diện được |
-| Rút tay khỏi webcam | Đầu ra `S` và xóa lịch sử ứng viên |
-| Xòe cả 5 ngón hoặc dùng mẫu ngoài bảng | Đầu ra `S` |
-| Đưa tay sát mép hoặc xa webcam | Kiểm tra khả năng loại tư thế khó xác định |
-| Thay đổi ánh sáng và nền | Ghi nhận số lần đúng, sai và FPS |
-| Webcam lỗi hoặc xử lý bị gián đoạn | Đầu ra về `S`, không giữ lệnh chạy cũ |
+| [`software/main.py`](software/main.py) | Quản lý webcam, cử chỉ, bàn phím, giao diện và chế độ hoạt động |
+| `aruco.py` | Phát hiện mã, chọn đúng ID và tính tâm mã |
+| `aruco_distance.py` | Đọc thông số hiệu chỉnh và ước lượng Z |
+| `auto_control.py` | Chọn hướng, xác nhận đích và giữ dừng |
+| [`software/calibration/`](software/calibration/) | Chụp bảng, hiệu chỉnh và đánh giá thông số camera |
+| [`hardware/arduino/`](hardware/arduino/) | Các sketch thử USB, Bluetooth và bộ điều khiển xe |
+| [`docs/`](docs/) | Hình minh họa, hướng dẫn kết nối và kế hoạch phát triển |
 
-Đánh giá bằng tỷ lệ nhận diện đúng từng cử chỉ, số lần chuyển nhầm giữa `F` và `B`, FPS và độ trễ từ lúc giữ cử chỉ đến lúc lệnh được xác nhận.
+Chương trình chính tìm từng module ArUco trong `software/` trước, sau đó đến `software/src/`. Nên giữ ba module cùng thư mục và tránh để hai bản khác nhau của cùng một file.
+
+Để kiểm tra riêng phần đo Z và điều hướng, chạy từ thư mục gốc.
+
+```powershell
+$modules = if (Test-Path .\software\auto_control.py) { ".\software" } else { ".\software\src" }
+python "$modules\aruco_distance.py" --test
+python "$modules\auto_control.py" --test
+```
+
+Hai bài kiểm tra này dùng dữ liệu mô phỏng để kiểm tra phép tính độ sâu và quyết định điều hướng. Khi dùng webcam, hãy thử che mã lúc AUTO đang hiện `F`, đưa hai tay vào ảnh ở MANUAL và đổi chế độ khi đang có lệnh di chuyển. Cả ba trường hợp đều phải trả về `S`.
+
+### Xử lý lỗi thường gặp
+
+| Hiện tượng | Cách kiểm tra |
+|---|---|
+| `PAUSED` sau khi mở ứng dụng hoặc đổi chế độ | Chọn cửa sổ camera và nhấn `N` |
+| `NO_HAND_MODEL` | Kiểm tra môi trường Python, MediaPipe và file `software/models/hand_landmarker.task` |
+| `NO_CALIBRATION` | Chạy lại chương trình với `--params` trỏ đến file `.npz` |
+| `SIZE_MISMATCH` | Đối chiếu độ phân giải thực tế với `image_size` trong file hiệu chỉnh |
+| `NO_TARGET` | Kiểm tra đúng bộ mã, ID 7, viền trắng và số bản sao trong ảnh |
+| `FRAME_DELAY` | Thời gian giữa hai lượt xử lý vượt 0,5 giây. Kiểm tra webcam và tải xử lý trên máy |
+| Camera không mở hoặc không đọc được ảnh | Đóng ứng dụng đang giữ webcam, kiểm tra quyền truy cập và chỉ số `--camera` |
+
+## 6. Phần cứng và hướng phát triển
+
+- Tích hợp gửi lệnh `F`, `B`, `L`, `R`, `S` qua HC-05 và cho Arduino tự dừng khi mất liên lạc.
+- Lắp camera lên xe, hiệu chỉnh lại và đo quãng đường xe đi thêm sau lệnh dừng.
+- Bổ sung cảm biến phía trước để phát hiện vật chắn, sau đó thử né vật cản và tìm lại ID 7.
+
+Xem [hướng dẫn kết nối Python, Arduino và HC-05](docs/HUONG_DAN_KET_NOI_PYTHON_ARDUINO_HC05.md) và [kế hoạch né vật cản](docs/KE_HOACH_NE_VAT_CAN.md).
+
+Ảnh webcam và thông số hiệu chỉnh gắn với từng thiết bị. Nên giữ `software/calibration/images/` ở máy cục bộ và thêm thư mục này vào `.gitignore`.
 
 ## Tài liệu tham khảo
 
-- [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
-- [Hand Landmarker cho Python](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
+- [MediaPipe Hand Landmarker cho Python](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
+- [OpenCV · Phát hiện mã ArUco](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html)
+- [OpenCV · Hiệu chỉnh camera](https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html)
+- [OpenCV · Ước lượng tư thế bằng solvePnP](https://docs.opencv.org/4.x/d5/d1f/calib3d_solvePnP.html)
