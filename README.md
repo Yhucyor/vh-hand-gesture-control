@@ -166,6 +166,8 @@ Mô hình Hand Landmarker cần được chuẩn bị khi triển khai. Hướng
 - [ ] Kiểm thử, ghi nhận sai số và hiệu chỉnh ngưỡng.
 - [ ] Tích hợp Bluetooth và Arduino sau khi phần mềm ổn định.
 
+[Kế hoạch bổ sung camera trên xe và tính năng né vật cản](docs/KE_HOACH_NE_VAT_CAN.md)
+
 ## Kịch bản kiểm thử phần mềm
 
 | Kịch bản | Kết quả cần kiểm tra |
