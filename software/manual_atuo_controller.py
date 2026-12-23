@@ -317,16 +317,46 @@ def run_camera(args):
         resources.callback(cv2.destroyAllWindows)
         print("PC DEMO | M: Manual | A: Auto | N: Bat dau | Space: Dung | Q: Thoat")
 
+        road = None
+        if args.road_camera is not None:
+            vision = project_module("obstacle")
+            floor, avoid = vision.Floor(), vision.Avoid()
+            road_age, hand_age = vision.Freshness(), vision.Freshness()
+            road = cv2.VideoCapture(args.road_camera)
+            resources.callback(road.release)
+            if not road.isOpened():
+                raise SystemExit("S - Khong mo duoc camera duong")
+            road.set(cv2.CAP_PROP_FRAME_WIDTH, req_w)
+            road.set(cv2.CAP_PROP_FRAME_HEIGHT, req_h)
+            print("C: lay mau san trong | N: bat dau | Camera duong khong lat anh")
+
         details = False
         previous = last_output = None
         start = time.monotonic()
         timestamp = -1
         while True:
-            ok, frame = cam.read()
+            fresh = True
+            if road is not None:
+                ok, raw = road.read()
+                if not ok or raw is None or not raw.size:
+                    raise SystemExit("S - Mat camera duong")
+                fresh = road_age.check(raw, time.monotonic(), auto_control.MAX_GAP_S)
+                scores = floor.measure(raw)
+                view_road = raw.copy()
+                if scores is not None:
+                    floor.draw(view_road, scores)
+                cv2.imshow("Road - C sample floor", view_road)
+            # AUTO uses the unmirrored road camera. MANUAL keeps the hand webcam.
+            if road is not None and drive.mode == "AUTO":
+                frame = raw.copy()
+            else:
+                ok, frame = cam.read()
             if not ok or frame is None or not frame.size:
                 raise SystemExit("S - Khong doc duoc khung hinh.")
             if drive.mode == "MANUAL":
                 # Chỉ lật ảnh ở MANUAL. AUTO cần đúng chiều chữ và mã ArUco.
+                if road is not None:
+                    fresh &= hand_age.check(frame, time.monotonic(), auto_control.MAX_GAP_S)
                 frame = cv2.flip(frame, 1)
                 if hand_model is None:
                     data = {"problem": "NO_HAND_MODEL"}
@@ -346,6 +376,15 @@ def run_camera(args):
             previous = now
             fps = 1.0 / elapsed if elapsed > 0 else 0.0
             command, reason = drive.update(frame.shape[1], **data, late=elapsed > auto_control.MAX_GAP_S)
+            if road is not None:
+                # No movement until the floor is calibrated and both inputs are fresh.
+                if not fresh or elapsed > auto_control.MAX_GAP_S or scores is None:
+                    drive.reset()
+                    avoid.reset()
+                    command = "S"
+                    reason = "CHECK FLOOR - C" if scores is None else "STALE - N"
+                else:
+                    command, reason = avoid.update(command, reason, floor.guard(scores), now)
             output = drive.mode, command, reason
             if output != last_output:
                 print(" | ".join((*output, info)), flush=True)
@@ -357,6 +396,12 @@ def run_camera(args):
             key = chr(code).lower()
             if key in ("q", "\x1b") or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
                 break
+            if road is not None and key in ("c", "m", "a", " ", "n"):
+                avoid.reset()
+                if key == "c":
+                    drive.reset()
+                    print("FLOOR OK - N" if floor.calibrate(raw) else "BAD FLOOR - C")
+                    continue
             if key == "i":
                 details = not details
             else:
@@ -440,11 +485,14 @@ def main():
     parser = argparse.ArgumentParser(description="PC demo: MANUAL va AUTO, khong gui lenh toi xe.")
     parser.add_argument("--test", action="store_true", help="Kiem tra logic khong can webcam")
     parser.add_argument("--camera", type=int, default=0)
+    parser.add_argument("--road-camera", type=int, help="Camera truoc xe, C lay mau san")
     parser.add_argument("--params", help="File hieu chuan .npz cua camera, can cho AUTO")
     parser.add_argument("--marker-mm", type=float, default=45.0, help="Canh ngoai vien den, mac dinh 45 mm")
     parser.add_argument("--stop-cm", type=float, default=auto_control.DEFAULT_STOP_CM,
                         help="Nguong dung theo do sau Z, mac dinh 30 cm")
     args = parser.parse_args()
+    if args.road_camera == args.camera:
+        parser.error("Hai camera phai co chi so khac nhau")
     if args.test:
         run_test()
         return
