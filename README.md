@@ -7,7 +7,9 @@ VH-Smart Car dùng webcam để tạo lệnh điều khiển xe bốn bánh. Ch�
 | **MANUAL** | Một bàn tay | MediaPipe xác định 21 điểm mốc. Chương trình phân loại tư thế từng ngón và tra bảng cử chỉ. |
 | **AUTO** | Một mã ArUco ID `7` và thông số camera | OpenCV xác định tâm mã, tính độ lệch ngang và ước lượng độ sâu để chọn hướng hoặc dừng. |
 
-> **Phạm vi hiện tại** — [Chương trình chính](software/main.py) hiển thị lệnh và lý do trên PC. Chương trình chưa gửi lệnh qua HC-05, chưa điều khiển động cơ và chưa phát hiện vật cản. Trạng thái `ARRIVED` chỉ xác nhận điều kiện bằng hình ảnh.
+> **Phạm vi hiện tại** — [Chương trình chính](software/manual_atuo_controller.py) hiển thị lệnh và lý do trên PC. Chương trình chưa gửi lệnh qua HC-05, chưa điều khiển động cơ và chưa phát hiện vật cản. Trạng thái `ARRIVED` chỉ xác nhận điều kiện bằng hình ảnh.
+
+[Thiết kế phần mềm, cơ sở lý thuyết và lưu đồ thuật toán](software/README.md)
 
 [Cài đặt](#cài-đặt) · [Phím điều khiển](#2-phím-điều-khiển) · [Hiệu chỉnh camera](#hiệu-chỉnh-camera) · [Chạy hai chế độ](#chạy-hai-chế-độ) · [Xử lý lỗi](#xử-lý-lỗi-thường-gặp)
 
@@ -43,8 +45,8 @@ if (-not (Test-Path -LiteralPath $model)) {
 ### Thử MANUAL trước
 
 ```powershell
-python software/main.py --test
-python software/main.py
+python software/manual_atuo_controller.py --test
+python software/manual_atuo_controller.py
 ```
 
 Lệnh đầu kiểm tra logic chọn lệnh và chuyển chế độ, không mở webcam. Bản hiện tại trả về `OK - 60/60 (Task 7 - MANUAL / AUTO)` khi tất cả kiểm tra đều đạt.
@@ -184,7 +186,7 @@ Get-ChildItem .\software\calibration\images -Recurse -Filter "camera_params*.npz
 
 $params = (Read-Host "Duong dan file .npz").Trim('"')
 if (Test-Path -LiteralPath $params -PathType Leaf) {
-    python software/main.py --camera 0 --params "$params" --marker-mm 45 --stop-cm 30
+    python software/manual_atuo_controller.py --camera 0 --params "$params" --marker-mm 45 --stop-cm 30
 } else {
     Write-Warning "Khong tim thay file .npz"
 }
@@ -214,7 +216,8 @@ Nếu đã vào vùng dừng nhưng chưa báo `ARRIVED`, chương trình giữ 
 
 | Thành phần | Vai trò |
 |---|---|
-| [`software/main.py`](software/main.py) | Quản lý webcam, cử chỉ, bàn phím, giao diện và chế độ hoạt động |
+| [`software/manual_atuo_controller.py`](software/manual_atuo_controller.py) | Quản lý webcam, cử chỉ, bàn phím, giao diện và chế độ hoạt động |
+| [`software/main.py`](software/main.py) | Thử nhận diện tay và hiển thị lệnh thô |
 | `aruco.py` | Phát hiện mã, chọn đúng ID và tính tâm mã |
 | `aruco_distance.py` | Đọc thông số hiệu chỉnh và ước lượng Z |
 | `auto_control.py` | Chọn hướng, xác nhận đích và giữ dừng |
