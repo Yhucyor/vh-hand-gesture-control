@@ -2,6 +2,8 @@
 
 VH-Smart Car dùng webcam để tạo lệnh điều khiển xe bốn bánh. Chương trình có hai chế độ trong cùng một cửa sổ. Người dùng có thể giơ tay để chọn hướng hoặc đưa mã ArUco vào khung hình để thử thuật toán tự căn hướng và dừng trước đích.
 
+![Xe VH-Smart Car thực tế với bốn bánh, bộ pin và mạch điều khiển](docs/img/vh-smart-car.png)
+
 | Chế độ | Đầu vào | Cách tạo lệnh |
 |---|---|---|
 | **MANUAL** | Một bàn tay | MediaPipe xác định 21 điểm mốc. Chương trình phân loại tư thế từng ngón và tra bảng cử chỉ. |
