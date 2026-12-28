@@ -4,6 +4,10 @@ VH-Smart Car dùng webcam để tạo lệnh điều khiển xe bốn bánh. Ch�
 
 ![Xe VH-Smart Car thực tế với bốn bánh, bộ pin và mạch điều khiển](docs/img/vh-smart-car.png)
 
+![Thử nghiệm VH-Smart Car ở chế độ AUTO](docs/img/vh-smart-car-auto.png)
+
+*Bên trái là bảng điều khiển khi camera ESP32-S3 nhận diện mã ArUco ID 7. Bên phải là xe trên đường thử.*
+
 | Chế độ | Đầu vào | Cách tạo lệnh |
 |---|---|---|
 | **MANUAL** | Một bàn tay | MediaPipe xác định 21 điểm mốc. Chương trình phân loại tư thế từng ngón và tra bảng cử chỉ. |
