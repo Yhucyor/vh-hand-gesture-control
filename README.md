@@ -4,6 +4,10 @@ VH-Smart Car dùng webcam để tạo lệnh điều khiển xe bốn bánh. Ch�
 
 ![Xe VH-Smart Car thực tế với bốn bánh, bộ pin và mạch điều khiển](docs/img/vh-smart-car.png)
 
+![Bảng điều khiển VH-Smart Car ở chế độ MANUAL với các điểm mốc trên bàn tay](docs/img/vh-smart-car-manual.png)
+
+*Ở chế độ MANUAL, webcam nhận diện bàn tay và hiển thị các điểm mốc trên từng ngón. Trong ảnh, chương trình đang tạm dừng.*
+
 ![Thử nghiệm VH-Smart Car ở chế độ AUTO](docs/img/vh-smart-car-auto.png)
 
 *Bên trái là bảng điều khiển khi camera ESP32-S3 nhận diện mã ArUco ID 7. Bên phải là xe trên đường thử.*
