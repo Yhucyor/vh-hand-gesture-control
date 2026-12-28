@@ -7,8 +7,11 @@
 // ================================
 // WIFI CONFIGURATION
 // ================================
-const char* ssid = "";
-const char* password = "";
+#if __has_include("wifi_config.h")
+#include "wifi_config.h"
+#else
+#include "wifi_config.example.h"
+#endif
 
 // ================================
 // ESP32-S3-NT1698 CAMERA PINOUT
