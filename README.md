@@ -225,7 +225,7 @@ Nếu đã vào vùng dừng nhưng chưa báo `ARRIVED`, chương trình giữ 
 | Thành phần | Vai trò |
 |---|---|
 | [`software/manual_atuo_controller.py`](software/manual_atuo_controller.py) | Quản lý webcam, cử chỉ, bàn phím, giao diện và chế độ hoạt động |
-| `aruco.py` | Phát hiện mã, chọn đúng ID và tính tâm mã |
+| [`aruco/`](software/aruco/) | Phát hiện mã, chọn đúng ID và tính tâm mã |
 | `aruco_distance.py` | Đọc thông số hiệu chỉnh và ước lượng Z |
 | `auto_control.py` | Chọn hướng, xác nhận đích và giữ dừng |
 | [`software/calibration/`](software/calibration/) | Chụp bảng, hiệu chỉnh và đánh giá thông số camera |
