@@ -3,6 +3,7 @@
 Tu thu muc Project_Guester, chay
     python software/calibration/calibrate_camera.py
     python software/calibration/calibrate_camera.py --camera 1 --square-mm 20
+    python software/calibration/calibrate_camera.py --esp-url http://192.168.100.23/stream --square-mm 20
 
 Space luu anh goc khi thay du 54 goc. C tinh thong so. Q hoac Esc thoat.
 Moi lan chay tao mot bo anh rieng. Khong tron anh tu nhieu camera.
@@ -64,11 +65,13 @@ def calibrate(image_points, size, square_mm, folder):
     return True
 
 
-def run_camera(camera_index, square_mm):
-    cam = cv2.VideoCapture(camera_index)
+def run_camera(camera_index, square_mm, esp_url=None):
+    source = esp_url or camera_index
+    label = "esp32" if esp_url else f"cam{camera_index}"
+    cam = cv2.VideoCapture(source)
     if not cam.isOpened():
         cam.release()
-        raise SystemExit("Khong mo duoc camera. Dong ung dung khac hoac thu --camera 1.")
+        raise SystemExit(f"Khong mo duoc {label}. Kiem tra nguon camera va dong ung dung dang dung camera.")
 
     folder = None
     image_points = []
@@ -83,7 +86,7 @@ def run_camera(camera_index, square_mm):
             if folder is None:
                 size = (w, h)
                 stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-                name = f"cam{camera_index}_{w}x{h}_{stamp}"
+                name = f"{label}_{w}x{h}_{stamp}"
                 folder = Path(__file__).resolve().parent / "images" / name
                 folder.mkdir(parents=True, exist_ok=False)
                 print("Thu muc anh:", folder)
@@ -133,9 +136,11 @@ def run_camera(camera_index, square_mm):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Hieu chuan camera voi 9 x 6 goc trong.")
-    parser.add_argument("--camera", type=int, default=0)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--camera", type=int, default=0)
+    source.add_argument("--esp-url", help="Dia chi luong MJPEG cua ESP32-S3 CAM")
     parser.add_argument("--square-mm", type=float, default=20.0)
     args = parser.parse_args()
     if not np.isfinite(args.square_mm) or args.square_mm <= 0:
         parser.error("--square-mm phai la chieu dai canh o tinh bang mm, lon hon 0")
-    run_camera(args.camera, args.square_mm)
+    run_camera(args.camera, args.square_mm, args.esp_url)
