@@ -114,10 +114,65 @@ Bộ kiểm thử dùng dữ liệu mô phỏng và thiết bị giả lập. C�
 | `CHECK FLOOR - C` | Dọn vùng quan sát, nhấn C lấy lại mẫu sàn rồi nhấn N. |
 | `STALE` / `FRAME_DELAY` | Kiểm tra khung hình bị đứng hoặc thời gian xử lý vượt 0,5 giây. |
 
-## 7. Mã nguồn và công cụ
+## 7. Cấu trúc thư mục
+
+Sơ đồ rút gọn dưới đây hiển thị các tệp chính. Chạy ứng dụng Python từ `software/`. Khi nạp firmware, mở thư mục chứa `platformio.ini` của từng bo mạch trong PlatformIO.
+
+```text
+vh-hand-gesture-control/
+├── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── bluetooth.md
+│   ├── calibration.md
+│   ├── obstacle.md
+│   ├── images/                    # Ảnh xe, Dashboard và mã ArUco
+│   └── reports/
+│       └── CALIBRATION_VH.html
+├── hardware/
+│   ├── README.md                  # Hướng dẫn nạp firmware
+│   ├── arduino/
+│   │   └── car_controller/        # Arduino Uno R3
+│   │       ├── platformio.ini
+│   │       └── src/main.cpp
+│   └── esp32_s3_cam/              # Camera và luồng MJPEG
+│       ├── platformio.ini
+│       ├── include/wifi_config.example.h
+│       └── src/main.cpp
+└── software/
+    ├── main.py                    # Khởi chạy Dashboard hoặc chế độ cục bộ
+    ├── config.py                  # Thông số mặc định
+    ├── requirements.txt
+    ├── vision/
+    │   ├── hand.py                # Lấy 21 điểm mốc bàn tay
+    │   ├── gesture.py             # Tính góc khớp và nhận diện cử chỉ
+    │   ├── aruco.py               # Phát hiện và chọn mã đích
+    │   ├── distance.py            # Ước lượng độ sâu Z
+    │   └── obstacle.py            # Phân tích vùng sàn và vật cản
+    ├── control/
+    │   ├── drive.py               # Chuyển chế độ và chọn lệnh
+    │   └── auto.py                # Bám mã và xác nhận đến đích
+    ├── devices/
+    │   ├── camera.py
+    │   └── bluetooth.py
+    ├── ui/
+    │   └── dashboard.py
+    ├── models/
+    │   └── hand_landmarker.task
+    ├── calibration/
+    │   ├── calibrate_camera.py
+    │   ├── check_calibration.py
+    │   ├── refine_calibration.py
+    │   └── images/                # Ảnh bàn cờ và thông số từng phiên
+    ├── demos/                     # Chế độ cục bộ và công cụ thử riêng
+    └── tests/                     # Kiểm thử tự động
+```
+
+### Liên kết nhanh
 
 | Đường dẫn | Vai trò |
 |---|---|
+| [Arduino Uno R3](hardware/arduino/car_controller/) · [ESP32-S3 CAM](hardware/esp32_s3_cam/) | Điều khiển động cơ và truyền hình ảnh |
 | [main.py](software/main.py) · [config.py](software/config.py) | Chọn chế độ chạy và thiết lập mặc định |
 | [vision/](software/vision/) | Bàn tay, cử chỉ, ArUco, độ sâu và vật cản |
 | [control/](software/control/) | Chọn lệnh, xác nhận cử chỉ, bám đích và điều tiết xung rẽ |
