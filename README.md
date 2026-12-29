@@ -5,7 +5,17 @@
 Để thử cử chỉ bằng webcam mà không gửi lệnh đến xe, chạy `python main.py --local` trong thư mục `software/`. Nếu chưa có camera, bạn vẫn có thể chạy [bộ kiểm thử](software/tests/).
 
 > **Phạm vi phần cứng**
-> Chạy `python main.py` mặc định sẽ dò Bluetooth và có thể gửi lệnh qua HC-05. Thư mục [hardware/arduino](hardware/arduino/) hiện chỉ có các thư mục giữ chỗ, chưa có firmware điều khiển động cơ. Chức năng né vật cản chỉ có trong mô phỏng cục bộ với camera đường.
+> Dashboard mặc định dò Bluetooth và có thể gửi lệnh qua HC-05. Xem [hướng dẫn nạp firmware Arduino Uno R3 và ESP32-S3 CAM](hardware/README.md). Firmware Arduino giữ lệnh cuối khi mất kết nối. Chức năng né vật cản chỉ có trong mô phỏng cục bộ với camera đường.
+
+![Xe VH-Smart Car thực tế với bốn bánh, bộ pin và mạch điều khiển](docs/images/vh-smart-car.png)
+
+![Bảng điều khiển VH-Smart Car ở chế độ MANUAL với các điểm mốc trên bàn tay](docs/images/vh-smart-car-manual.png)
+
+*Ở chế độ MANUAL, webcam nhận diện bàn tay và hiển thị các điểm mốc trên từng ngón. Trong ảnh, chương trình đang tạm dừng.*
+
+![Thử nghiệm VH-Smart Car ở chế độ AUTO](docs/images/vh-smart-car-auto.png)
+
+*Bên trái là bảng điều khiển khi camera ESP32-S3 nhận diện mã ArUco ID 7. Bên phải là xe trên đường thử.*
 
 ## 1. Cài đặt trên Windows
 

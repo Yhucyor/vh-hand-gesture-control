@@ -4,4 +4,4 @@ Chạy trong `software/` sau khi ghép đôi HC-05 với Windows. Dùng `python 
 
 Dashboard gửi từng ký tự ASCII S (dừng), F (tiến), B (lùi), L (trái), R (phải). Khi quay trong AUTO, chương trình phát xung 60 ms theo chu kỳ 450 ms, phụ thuộc tốc độ xử lý ảnh. Khi kết nối lại, nhấn N để tiếp tục. Với `--sim`, chương trình không tạo kết nối Bluetooth.
 
-Thư mục hardware/arduino hiện chỉ có các thư mục trống dành cho firmware. Mất kết nối có thể khiến lệnh dừng không đến được xe. Cần kiểm tra cơ chế tự dừng trên bộ điều khiển trước khi thử với động cơ.
+Xem [hướng dẫn phần cứng](../hardware/README.md) để nạp firmware Arduino và ESP32. Arduino giữ lệnh cuối khi mất kết nối. Mất kết nối có thể khiến lệnh dừng không đến được xe. Cần kiểm tra cơ chế tự dừng trên bộ điều khiển trước khi thử với động cơ.
